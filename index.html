@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>✨✈️ Jade的旅遊記帳本 🌸🎒</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons for Beautiful UI -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 移除數字輸入框的加減鈕 */
+        input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+        /* 隱藏滾動條但保持滾動功能 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        body { -webkit-tap-highlight-color: transparent; }
+    </style>
+</head>
+<body class="bg-[#FAF5F0] text-[#5C4F4E] font-sans min-h-screen flex flex-col pb-20">
+
+    <!-- 頂部導航欄 (蜜桃草莓粉可愛漸層) -->
+    <header class="bg-gradient-to-r from-[#FFB5B5] to-[#FFD3B6] text-[#4A3E3D] shadow-sm sticky top-0 z-40 px-4 py-3 flex justify-between items-center border-b border-[#F5DED0]">
+        <div>
+            <h1 class="text-lg font-black tracking-wider flex items-center gap-1.5 text-[#5C4F4E]">
+                <i class="fa-solid fa-map-location-dot text-[#E28F8F]"></i> <span id="header-trip-name">載入中...</span>
+            </h1>
+            <p class="text-xs font-bold text-[#8E7674] mt-0.5" id="header-trip-date">✨✈️ Jade的旅遊記帳本 🌸🎒</p>
+        </div>
+        
+        <!-- 行程快速切換懸浮容器 -->
+        <div class="flex items-center gap-3 relative">
+            <button onclick="toggleTripDropdown(event)" id="trip-dropdown-btn" class="bg-white/60 hover:bg-white/80 px-3 py-1.5 rounded-full text-xs font-bold text-[#5C4F4E] transition duration-200 border border-[#F5C7C1] flex items-center gap-1">
+                <i class="fa-solid fa-suitcase"></i> 切換行程 <i class="fa-solid fa-caret-down text-[#E28F8F] text-[10px]"></i>
+            </button>
+            
+            <!-- 快速切換行程懸浮選單 -->
+            <div id="trip-dropdown-menu" class="hidden absolute right-0 top-11 bg-white border border-[#F5DED0] rounded-2xl shadow-xl py-2 w-56 z-50 text-xs font-bold text-[#5C4F4E] animate-fadeIn">
+                <div class="px-3 py-1.5 text-[10px] font-black text-[#8E7674] uppercase tracking-wider border-b border-[#FAF5F0] mb-1 flex items-center gap-1">
+                    <span>🎒 我的旅行計畫</span>
+                </div>
+                <div id="dropdown-trip-list" class="max-h-48 overflow-y-auto no-scrollbar">
+                    <!-- 由 JavaScript 動態生成 -->
+                </div>
+                <div class="border-t border-[#FAF5F0] mt-1.5 pt-1.5 px-2">
+                    <button onclick="goToTripsManagement()" class="w-full text-center py-2 hover:bg-[#FFF5F2] rounded-xl text-[#E28F8F] font-black flex items-center justify-center gap-1 transition duration-150">
+                        <i class="fa-solid fa-gear"></i> 管理與新增行程
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 提示通知彈出框 (粉嫩色調 Notification) -->
+    <div id="toast" class="fixed top-16 left-1/2 transform -translate-x-1/2 z-50 bg-[#FFF3F3] text-[#8C4A4A] border border-[#F5C7C1] px-4 py-2.5 rounded-2xl text-xs font-bold shadow-lg opacity-0 transition-opacity duration-300 pointer-events-none flex items-center gap-2">
+        <i class="fa-solid fa-circle-info text-[#E28F8F]" id="toast-icon"></i>
+        <span id="toast-text">提示訊息</span>
+    </div>
+
+    <!-- 主內容區 -->
+    <main class="flex-grow p-4 max-w-md mx-auto w-full">
+
+        <!-- TAB 1: 記帳與分帳 -->
+        <section id="tab-main" class="tab-content space-y-4">
+            
+            <!-- 數據總覽卡片 (雙人拆解 + 平均匯率) -->
+            <div class="bg-gradient-to-br from-[#FFC3C3] to-[#FFD8B6] text-[#5C4F4E] rounded-3xl p-5 shadow-sm space-y-4 relative overflow-hidden border border-[#FAD0C4]">
+                <div class="absolute -right-6 -bottom-6 text-[#FFA8A8]/10 text-8xl pointer-events-none">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+                
+                <!-- 總支出與雙人拆解 -->
+                <div class="space-y-3">
+                    <div class="flex justify-between items-baseline">
+                        <p class="text-xs font-bold text-[#8E7674]">旅行總支出 (NTD)</p>
+                        <p class="text-3xl font-black text-[#4A3E3D]" id="stat-total-spent">NT$ 0</p>
+                    </div>
+                    <div class="h-px bg-[#FFF0E8]"></div>
+                    <div id="stat-members" class="grid grid-cols-2 gap-2 text-xs font-bold"></div>
+                </div>
+
+                <!-- 匯率與推算提示 -->
+                <div class="flex justify-between items-center text-xs bg-white/40 px-3 py-2 rounded-xl border border-white/60 text-[#5C4F4E] font-bold">
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-chart-line text-[#E28F8F]"></i> 當前推算平均匯率</span>
+                    <span class="font-black font-mono text-sm" id="stat-avg-rate">1.00</span>
+                </div>
+
+                <div id="settle-box" class="bg-white/50 backdrop-blur-md rounded-2xl p-3.5 space-y-2 border border-white/60"></div>
+            </div>
+
+            <!-- 新增 / 修改記帳表單卡片 -->
+            <div id="expense-form-card" class="bg-white rounded-3xl p-5 shadow-sm border border-[#EADBC8]/60 space-y-4 transition-all duration-300">
+                <div class="flex justify-between items-center border-b border-[#FAF5F0] pb-2.5">
+                    <div class="flex items-center gap-2">
+                        <h2 id="form-title" class="font-black text-[#4A3E3D] text-sm flex items-center gap-1.5">
+                            <i class="fa-solid fa-plus-circle text-[#E28F8F]"></i> 新增一筆花費
+                        </h2>
+                        <!-- 智慧編號提示 -->
+                        <span id="next-seq-badge" class="text-[10px] font-mono font-black bg-[#FFF0F0] text-[#E28F8F] px-2.5 py-1 rounded-full border border-[#FFD5D5]">本筆編號: #001</span>
+                    </div>
+                    </div>
+
+                <!-- 類別選擇 -->
+                <div>
+                    <label class="block text-[11px] font-black text-[#8E7674] mb-1.5 uppercase tracking-wider">花費類別</label>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button type="button" onclick="selectCategory('transport')" id="cat-transport" class="category-btn p-2.5 rounded-2xl border border-[#FAF5F0] flex flex-col items-center gap-1 bg-white hover:bg-[#FFFBF7] transition duration-150">
+                            <i class="fa-solid fa-plane text-sky-400 text-lg"></i>
+                            <span class="text-[10px] font-black text-[#5C4F4E]">交通門票</span>
+                        </button>
+                        <button type="button" onclick="selectCategory('hotel')" id="cat-hotel" class="category-btn p-2.5 rounded-2xl border border-[#FAF5F0] flex flex-col items-center gap-1 bg-white hover:bg-[#FFFBF7] transition duration-150">
+                            <i class="fa-solid fa-hotel text-indigo-400 text-lg"></i>
+                            <span class="text-[10px] font-black text-[#5C4F4E]">住宿</span>
+                        </button>
+                        <button type="button" onclick="selectCategory('food')" id="cat-food" class="category-btn p-2.5 rounded-2xl border border-[#FAF5F0] flex flex-col items-center gap-1 bg-white hover:bg-[#FFFBF7] transition duration-150">
+                            <i class="fa-solid fa-utensils text-amber-400 text-lg"></i>
+                            <span class="text-[10px] font-black text-[#5C4F4E]">食物餐飲</span>
+                        </button>
+                        <button type="button" onclick="selectCategory('shopping')" id="cat-shopping" class="category-btn p-2.5 rounded-2xl border border-[#FAF5F0] flex flex-col items-center gap-1 bg-white hover:bg-[#FFFBF7] transition duration-150">
+                            <i class="fa-solid fa-bag-shopping text-rose-400 text-lg"></i>
+                            <span class="text-[10px] font-black text-[#5C4F4E]">購物</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    <!-- 消費說明 -->
+                    <div>
+                        <label class="block text-[11px] font-black text-[#8E7674] mb-1" for="expense-desc">消費品項說明</label>
+                        <input type="text" id="expense-desc" placeholder="例如：一蘭拉麵、地鐵一日券..." class="w-full h-10 px-3.5 bg-[#FFFDFB] border border-[#EADBC8]/50 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FFB5B5]/60 text-xs font-bold text-[#5C4F4E]">
+                    </div>
+
+                    <!-- 補登日期與金額 -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-black text-[#8E7674] mb-1" for="expense-date">消費日期</label>
+                            <input type="date" id="expense-date" class="w-full h-10 px-3 bg-[#FFFDFB] border border-[#EADBC8]/50 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FFB5B5]/60 text-xs font-black text-[#5C4F4E]">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-black text-[#8E7674] mb-1" for="expense-foreign">外幣金額 (例如日元)</label>
+                            <div class="relative">
+                                <input type="number" step="any" id="expense-foreign" oninput="calculateOnTheFly()" placeholder="0.00" class="w-full h-10 pl-3 pr-10 bg-[#FFFDFB] border border-[#EADBC8]/50 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FFB5B5]/60 text-xs font-black">
+                                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-[#8E7674]" id="current-currency-symbol">外幣</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 實際台幣計算 -->
+                    <div>
+                        <label class="block text-[11px] font-black text-[#8E7674] mb-1 flex justify-between items-center" for="expense-ntd">
+                            <span>實際台幣 (NTD)</span>
+                            <span class="text-[10px] text-[#E28F8F] cursor-pointer font-black hover:underline" onclick="useAverageRate()" id="rate-helper-btn">🧁 套用平均匯率</span>
+                        </label>
+                        <input type="number" step="any" id="expense-ntd" oninput="calculateOnTheFly('ntd')" placeholder="若無免填(自動推算)" class="w-full h-10 px-3 bg-[#FFFDFB] border border-[#EADBC8]/50 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FFB5B5]/60 text-xs font-black text-[#E28F8F]">
+                    </div>
+
+                    <!-- 匯率即時提示資訊 -->
+                    <div id="exchange-rate-hint" class="text-[10px] text-[#8E7674] px-1 flex justify-between font-bold">
+                        <span>目前推算匯率: <strong id="calculated-rate" class="font-mono text-[#E28F8F]">--</strong></span>
+                        <span id="rate-source-hint">無台幣金額時將預設套用平均匯率</span>
+                    </div>
+
+                    <!-- 誰付款人與分帳比例 -->
+                    <div class="bg-[#FFFDF9] p-3.5 rounded-2xl space-y-3 border border-[#EADBC8]/40">
+                        <div class="space-y-1.5"><span class="text-[11px] font-black text-[#5C4F4E]">誰先代墊付款？</span><div id="payer-buttons" class="flex flex-wrap gap-1.5"></div></div>
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between"><span class="text-[11px] font-black text-[#5C4F4E]">這筆花費誰要分？</span><button type="button" onclick="resetSplit()" class="text-[10px] font-black text-[#E28F8F] hover:underline">重設為依人數分</button></div>
+                            <p class="text-[10px] text-[#8E7674] font-bold leading-relaxed">點名字選擇參與者；想指定金額就填在右邊（有外幣時填外幣，否則填台幣），沒填的人會依人數比例自動分剩下的。</p>
+                            <div id="split-rows" class="space-y-1.5"></div>
+                            <p id="split-hint" class="text-[10px] font-black text-right"></p>
+                        </div>
+                    </div>
+
+                    <!-- 按鈕區：動態切換新增/編輯 -->
+                    <div id="form-action-buttons">
+                        <button type="button" onclick="saveExpense()" id="btn-submit-expense" class="w-full bg-[#E28F8F] hover:bg-[#D17B7B] text-white font-black py-3 px-4 rounded-2xl shadow-sm transition duration-200 flex items-center justify-center gap-2 text-xs">
+                            <i class="fa-solid fa-check"></i> 記錄這筆消費
+                        </button>
+                        <div id="edit-actions-box" class="hidden grid grid-cols-2 gap-2">
+                            <button type="button" onclick="saveEditedExpense()" class="bg-[#FFB5B5] hover:bg-[#FFA3A3] text-white font-black py-3 px-4 rounded-2xl transition flex items-center justify-center gap-1.5 text-xs shadow-sm">
+                                <i class="fa-solid fa-floppy-disk"></i> 儲存修改
+                            </button>
+                            <button type="button" onclick="cancelEdit()" class="bg-[#FFFDFB] hover:bg-[#FAF5F0] text-[#5C4F4E] font-black py-3 px-4 rounded-2xl transition border border-[#EADBC8] flex items-center justify-center gap-1.5 text-xs">
+                                <i class="fa-solid fa-xmark"></i> 取消修改
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 歷史明細列表 -->
+            <div class="space-y-2">
+                <!-- 誤刪一鍵復原 Banner -->
+                <div id="undo-banner" class="hidden bg-[#FFF3F3] border border-[#F5C7C1] rounded-2xl p-3.5 flex justify-between items-center text-xs text-[#8C4A4A] shadow-sm animate-pulse">
+                    <span class="flex items-center gap-1.5 font-bold">
+                        <i class="fa-solid fa-trash-can-arrow-up text-[#E28F8F] text-sm"></i>
+                        已刪除編號 <strong id="undo-seq-text" class="font-mono">#000</strong> 的花費。
+                    </span>
+                    <div class="flex items-center gap-2 flex-shrink-0"><button onclick="undoDelete()" class="bg-[#E28F8F] hover:bg-[#D17B7B] text-white px-3.5 py-1.5 rounded-xl font-black transition text-xs shadow-sm">
+                        <i class="fa-solid fa-rotate-left"></i> 復原
+                    </button>
+                    <button onclick="dismissUndo()" class="text-[#8E7674] hover:text-[#E28F8F] w-6 h-6 flex items-center justify-center" title="關閉"><i class="fa-solid fa-xmark"></i></button></div>
+                </div>
+
+                <!-- 明細標題、圖表按鈕、匯出按鈕 -->
+                <div class="flex justify-between items-center px-1">
+                    <h3 class="font-black text-[#5C4F4E] flex items-center gap-1.5 text-xs">
+                        <i class="fa-solid fa-list-ul text-[#E28F8F]"></i> 消費明細清單 (<span id="stat-expense-count">0</span>筆)
+                    </h3>
+                    <div class="flex items-center gap-2">
+                        <!-- 雙人花費對決圖表跳轉鈕 -->
+                        <button onclick="openChartModal()" class="text-xs text-[#E28F8F] font-black hover:underline flex items-center gap-1">
+                            <i class="fa-solid fa-chart-column"></i> 📊 分析圖表
+                        </button>
+                        <span class="text-[#EADBC8] text-[10px]">|</span>
+                        <button onclick="exportToCSV()" class="text-xs text-[#8E7674] font-black hover:underline flex items-center gap-1">
+                            <i class="fa-solid fa-file-invoice"></i> 匯出 Excel
+                        </button>
+                    </div>
+                </div>
+
+                <div id="expenses-list" class="space-y-2.5">
+                    <!-- 檔案載入時的 Placeholder -->
+                    <div class="bg-white p-6 rounded-3xl border border-[#FAF5F0] text-center text-slate-400 text-sm">
+                        <i class="fa-solid fa-receipt text-3xl mb-2 text-slate-300 block"></i>
+                        目前沒有記帳紀錄，趕快記下旅行第一筆花費吧！
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- TAB 2: 行程管理 (包含新建行程專屬旅伴設定與過往行程) -->
+        <section id="tab-trips" class="tab-content hidden space-y-4">
+            
+            <!-- 行程管理面板 -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-[#EADBC8]/60 space-y-4">
+                <h2 class="font-black text-[#4A3E3D] flex items-center gap-1.5 border-b border-[#FAF5F0] pb-2 text-sm">
+                    <i class="fa-solid fa-suitcase text-[#E28F8F]"></i> 旅行行程管理
+                </h2>
+
+                <!-- 整合新增旅程區（自訂該行程專屬旅伴） -->
+                <div class="space-y-3 bg-[#FFFDF9] p-4 rounded-2xl border border-[#EADBC8]/30 mb-4">
+                    <h3 class="text-xs font-black text-[#8E7674] uppercase tracking-wider flex items-center gap-1">
+                        <i class="fa-solid fa-circle-plus text-[#E28F8F]"></i> 開啟全新旅程
+                    </h3>
+                    <div class="space-y-2">
+                        <div>
+                            <label class="block text-[10px] font-black text-[#8E7674] mb-1">旅行名稱</label>
+                            <input type="text" id="new-trip-name" placeholder="例如：2026 東京賞櫻行..." class="w-full px-3.5 py-2 bg-white border border-[#EADBC8]/50 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FFB5B5]/60 text-xs font-bold text-[#5C4F4E]">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black text-[#8E7674] mb-1">這趟的錢包與人數（情侶共用一個錢包就填 2 人）</label>
+                            <div id="new-members-editor" class="space-y-1.5"></div>
+                            <button onclick="addMemberRow('new')" class="mt-1.5 text-[11px] font-black text-[#E28F8F] hover:underline"><i class="fa-solid fa-plus"></i> 新增錢包</button>
+                        </div>
+                        <button onclick="createNewTrip()" class="w-full bg-[#E28F8F] hover:bg-[#D17B7B] text-white font-black py-2.5 rounded-xl text-xs transition shadow-sm">
+                            <i class="fa-solid fa-plus"></i> 新增此旅程
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 當前行程的錢包與人數 -->
+                <div class="space-y-2 bg-[#FFFDF9] p-4 rounded-2xl border border-[#EADBC8]/30 mb-4">
+                    <label class="block text-xs font-black text-[#8E7674] uppercase tracking-wider flex items-center gap-1"><i class="fa-solid fa-users"></i> 當前行程的錢包與人數</label>
+                    <p class="text-[10px] text-[#8E7674] font-bold leading-relaxed">人數＝這個錢包代表幾個人，預設分帳依人數比例，圖表會除以人數。已有紀錄的錢包只能改名不能刪；改人數只影響之後新增的帳，舊帳金額不變。</p>
+                    <div id="members-editor" class="space-y-1.5"></div>
+                    <div class="flex gap-2 pt-1"><button onclick="addMemberRow('edit')" class="flex-grow border border-[#EADBC8] bg-white text-[#5C4F4E] font-black py-2 rounded-xl text-xs">+ 新增錢包</button><button onclick="saveMembers()" class="bg-[#5C4F4E] text-white font-black px-5 rounded-xl text-xs">儲存</button></div>
+                </div>
+
+                <!-- 旅程列表 -->
+                <div class="space-y-2">
+                    <h3 class="text-[10px] font-black text-[#8E7674] uppercase tracking-wider">我的過往旅程列表</h3>
+                    <div id="trip-list-container" class="space-y-2">
+                        <!-- 動態生成 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 備份與資料轉移 -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-[#EADBC8]/60 space-y-3">
+                <h3 class="font-black text-[#4A3E3D] text-xs flex items-center gap-1.5">
+                    <i class="fa-solid fa-database text-sky-400"></i> 資料備份與轉移
+                </h3>
+                <p class="text-[11px] text-[#8E7674] leading-relaxed font-bold">
+                    因為這款程式將所有資料安全儲存在您的手機本地瀏覽器中。為了保障安全，建議您在旅行結束後匯出整份 JSON 備份檔，或用來導入其他設備。
+                </p>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button onclick="exportBackupJSON()" class="bg-[#FFFDFB] hover:bg-[#FAF5F0] text-[#5C4F4E] border border-[#EADBC8]/60 font-black py-2 px-3 rounded-xl text-[10px] transition flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-download text-[#E28F8F]"></i> 導出完整備份檔
+                    </button>
+                    <label class="bg-[#FFFDFB] hover:bg-[#FAF5F0] text-[#5C4F4E] border border-[#EADBC8]/60 font-black py-2 px-3 rounded-xl text-[10px] transition cursor-pointer flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-upload text-sky-400"></i> 導入備份資料
+                        <input type="file" id="backup-file-input" accept=".json" class="hidden" onchange="importBackupJSON(this)">
+                    </label>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- 底欄 Tab 切換 -->
+    <nav class="bg-white border-t border-[#EADBC8]/40 fixed bottom-0 left-0 right-0 py-2.5 px-6 shadow-md flex justify-around items-center z-40">
+        <button onclick="switchTab('main')" id="nav-btn-main" class="flex flex-col items-center gap-1 text-[#E28F8F] transition-colors">
+            <i class="fa-solid fa-receipt text-xl"></i>
+            <span class="text-[10px] font-black">記帳與分帳</span>
+        </button>
+        <button onclick="switchTab('trips')" id="nav-btn-trips" class="flex flex-col items-center gap-1 text-[#8E7674] transition-colors">
+            <i class="fa-solid fa-suitcase-rolling text-xl"></i>
+            <span class="text-[10px] font-black">行程管理</span>
+        </button>
+    </nav>
+
+    <!-- 📊 雙人消費分析圖表 Modal 彈出視窗 -->
+    <div id="chart-modal" class="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl flex flex-col max-h-[85vh] border border-[#EADBC8]/60">
+            <div class="bg-gradient-to-r from-[#FFB5B5] to-[#FFD3B6] text-[#4A3E3D] p-4 flex justify-between items-center border-b border-[#F5DED0]">
+                <h3 class="font-black flex items-center gap-1.5 text-sm"><i class="fa-solid fa-chart-bar text-[#E28F8F]"></i> 每人消費大對決</h3>
+                <button onclick="closeChartModal()" class="text-[#5C4F4E] hover:text-[#E28F8F]"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            
+            <!-- 圖表渲染區 -->
+            <div class="p-4 overflow-y-auto space-y-4 flex-grow no-scrollbar bg-[#FAF5F0]" id="chart-scroll-box">
+                <div class="text-center bg-white p-3 rounded-2xl border border-[#EADBC8]/30">
+                    <p class="text-[11px] text-[#8E7674] font-bold">每人平均消費 (錢包金額 ÷ 人數, NTD)</p>
+                    <div id="chart-legend" class="flex flex-wrap justify-center gap-3 mt-2 text-[10px] font-black"></div>
+                </div>
+
+                <!-- 長條圖動態加載容器 -->
+                <div id="chart-container" class="space-y-4">
+                    <!-- 由 JavaScript 生成 -->
+                </div>
+            </div>
+
+            <div class="bg-white p-3 border-t border-[#EADBC8]/30">
+                <button onclick="closeChartModal()" class="w-full bg-[#FAF5F0] text-[#5C4F4E] border border-[#EADBC8]/60 font-black py-2.5 rounded-xl text-xs hover:bg-[#FFFDFB] transition">關閉分析</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 邏輯程式碼 JavaScript -->
+    <script>
+        // ----------------------------------------------------
+        // 全域變數定義與資料初始化
+        // ----------------------------------------------------
+        const APP_STORAGE_KEY = 'LOCAL_TRAVEL_EXPENSES_V1';
+        let appData = {
+            activeTripId: '',
+            companionName: '旅伴', // 留作全域預設值
+            trips: []
+        };
+        
+        let currentCategory = 'food'; // 預設類別為食物
+        let currentPayer = 'm0'; // 預設為我付款的
+
+        // 修改與復原暫存器
+        let editingExpenseId = null; // 當前正被修改的消費 ID
+        let lastDeletedExpense = null; // 暫存最後一次被刪除的消費
+        let lastDeletedExpenseTripId = null; // 暫存被刪除消費所屬的行程 ID
+
+        // ----------------------------------------------------
+        // 系統啟動與載入
+        // ----------------------------------------------------
+        window.onload = function() {
+            loadFromLocalStorage();
+            if (appData.trips.length === 0) {
+                // 如果無資料，自動初始化第一個預設行程
+                const defaultTripId = 'trip_' + Date.now();
+                appData.trips.push({
+                    id: defaultTripId,
+                    name: '我的首次自助行 ✈️',
+                    companionName: '旅伴', // 行程專屬旅伴名稱
+                    lastSeqNo: 0, 
+                    expenses: []
+                });
+                appData.activeTripId = defaultTripId;
+                saveToLocalStorage();
+            }
+            
+            // 設定自訂日期預設值（當天 YYYY-MM-DD）
+            resetFormDate();
+            
+            // 初始化 UI
+            selectCategory('food');
+            updateUI();
+
+            // 綁定點擊外部收合下拉選單事件
+            document.addEventListener('click', function(event) {
+                const dropdownMenu = document.getElementById('trip-dropdown-menu');
+                const dropdownBtn = document.getElementById('trip-dropdown-btn');
+                if (dropdownMenu && !dropdownMenu.classList.contains('hidden')) {
+                    if (!dropdownMenu.contains(event.target) && event.target !== dropdownBtn && !dropdownBtn.contains(event.target)) {
+                        closeTripDropdown();
+                    }
+                }
+            });
+        };
+
+        // ----------------------------------------------------
+        // 本地儲存與讀取
+        // ----------------------------------------------------
+        function saveToLocalStorage() {
+            localStorage.setItem(APP_STORAGE_KEY, JSON.stringify(appData));
+        }
+
+        function loadFromLocalStorage() {
+            const data = localStorage.getItem(APP_STORAGE_KEY);
+            if (data) {
+                try {
+                    appData = JSON.parse(data);
+                } catch(e) {
+                    showToast('資料讀取失敗，已重設新檔案。', 'error');
+                }
+            }
+        }
+
+        // ----------------------------------------------------
+        // 旅程與旅伴姓名獲取器
+        // ----------------------------------------------------
+        function getActiveTrip() {
+            return appData.trips.find(t => t.id === appData.activeTripId) || appData.trips[0];
+        }
+
+        // 安全取得該旅程的旅伴名字
+        function getCompanionName() {
+            const activeTrip = getActiveTrip();
+            return (activeTrip && activeTrip.companionName) ? activeTrip.companionName : (appData.companionName || '旅伴');
+        }
+
+        // 設定表單日期為今日
+        function resetFormDate() {
+            const dateInput = document.getElementById('expense-date');
+            if (dateInput) {
+                const today = new Date().toISOString().split('T')[0];
+                dateInput.value = today;
+            }
+        }
+
+        // ----------------------------------------------------
+        // UI 更新主函數
+        // ----------------------------------------------------
+        function updateUI() {
+            migrateAll();
+            const activeTrip = getActiveTrip();
+            if (!activeTrip) return;
+
+            const companionName = getCompanionName();
+
+            // 1. 更新頂部標題與旅程名
+            document.getElementById('header-trip-name').textContent = activeTrip.name;
+            
+            renderMemberEditors();
+
+            // 3. 計算並顯示下一筆記帳要寫的編號
+            if (editingExpenseId) {
+                const exp = activeTrip.expenses.find(e => e.id === editingExpenseId);
+                if (exp) {
+                    const formattedSeq = "#" + String(exp.seqNo || 0).padStart(3, '0');
+                    document.getElementById('next-seq-badge').textContent = `修改中: ${formattedSeq}`;
+                }
+            } else {
+                if (activeTrip.lastSeqNo === undefined || activeTrip.lastSeqNo === null) {
+                    const maxSeq = activeTrip.expenses.reduce((max, exp) => Math.max(max, exp.seqNo || 0), 0);
+                    activeTrip.lastSeqNo = maxSeq;
+                }
+                const nextSeqNo = activeTrip.lastSeqNo + 1;
+                const formattedNextSeq = "#" + String(nextSeqNo).padStart(3, '0');
+                document.getElementById('next-seq-badge').textContent = `本筆編號: ${formattedNextSeq}`;
+            }
+
+            // 4. 動態更新下拉選單文字與標籤稱謂
+            ensureForm();
+
+            // 5. 計算與更新財務數據統計
+            updateFinancialStats(activeTrip);
+
+            // 6. 渲染消費明細列表
+            renderExpensesList(activeTrip);
+
+            // 7. 渲染行程管理清單
+            renderTripList();
+        }
+
+        // ----------------------------------------------------
+        // 快速行程切換下拉選單 (Dropdown Menu) 邏輯
+        // ----------------------------------------------------
+        function toggleTripDropdown(event) {
+            event.stopPropagation();
+            const menu = document.getElementById('trip-dropdown-menu');
+            const isHidden = menu.classList.contains('hidden');
+            
+            if (isHidden) {
+                renderDropdownTripList();
+                menu.classList.remove('hidden');
+            } else {
+                menu.classList.add('hidden');
+            }
+        }
+
+        function renderDropdownTripList() {
+            const container = document.getElementById('dropdown-trip-list');
+            if (!container) return;
+
+            container.innerHTML = appData.trips.map(t => {
+                const isActive = t.id === appData.activeTripId;
+                const activeClass = isActive 
+                    ? 'bg-[#FFF0F0] text-[#E28F8F]' 
+                    : 'hover:bg-[#FFF5F2]';
+                const activeIcon = isActive 
+                    ? '<i class="fa-solid fa-circle-check text-[#E28F8F]"></i>' 
+                    : '<i class="fa-regular fa-circle text-slate-300"></i>';
+
+                return `
+                    <button onclick="selectTripFromDropdown('${t.id}')" class="w-full text-left px-4 py-2.5 flex items-center justify-between transition duration-150 ${activeClass}">
+                        <span class="truncate pr-2 font-bold">${t.name}</span>
+                        ${activeIcon}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectTripFromDropdown(tripId) {
+            switchTrip(tripId);
+            closeTripDropdown();
+        }
+
+        function closeTripDropdown() {
+            const menu = document.getElementById('trip-dropdown-menu');
+            if (menu) {
+                menu.classList.add('hidden');
+            }
+        }
+
+        function goToTripsManagement() {
+            closeTripDropdown();
+            switchTab('trips');
+        }
+
+        // ----------------------------------------------------
+        // 核心財務公式：計算分帳、匯率、及雙人個人支出比例
+        // ----------------------------------------------------
+        // ----------------------------------------------------
+        // 記帳輸入框即時換算與提示邏輯
+        // ----------------------------------------------------
+        function calculateOnTheFly(triggerSource = 'foreign') {
+            const foreignInput = document.getElementById('expense-foreign');
+            const ntdInput = document.getElementById('expense-ntd');
+            const calculatedRateEl = document.getElementById('calculated-rate');
+            const rateSourceHintEl = document.getElementById('rate-source-hint');
+
+            const fVal = Number(foreignInput.value) || 0;
+            const nVal = Number(ntdInput.value) || 0;
+
+            if (fVal > 0 && nVal > 0) {
+                const exactRate = nVal / fVal;
+                calculatedRateEl.textContent = exactRate.toFixed(5);
+                rateSourceHintEl.textContent = "已手動填寫台幣，推算出真實匯率。";
+            } else if (fVal > 0 && triggerSource === 'foreign') {
+                const activeTrip = getActiveTrip();
+                const avgRate = activeTrip.computedAverageRate || 0;
+
+                if (avgRate > 0) {
+                    const predictedNTD = fVal * avgRate;
+                    ntdInput.placeholder = `自動推算: NT$ ${Math.round(predictedNTD)}`;
+                    calculatedRateEl.textContent = avgRate.toFixed(5);
+                    rateSourceHintEl.textContent = "套用目前旅程之平均推算匯率。";
+                } else {
+                    ntdInput.placeholder = "請輸入對應台幣金額";
+                    calculatedRateEl.textContent = "無參考平均值";
+                    rateSourceHintEl.textContent = "此為第一筆消費，請同時輸入台幣以建立平均匯率。";
+                }
+            } else {
+                calculatedRateEl.textContent = "--";
+                rateSourceHintEl.textContent = "無台幣金額時將預設套用平均匯率";
+                if (triggerSource === 'ntd' && fVal === 0) {
+                    ntdInput.placeholder = "若無免填(自動推算)";
+                }
+            }
+
+            updateCustomSplitUI();
+        }
+
+        function useAverageRate() {
+            const foreignInput = document.getElementById('expense-foreign');
+            const ntdInput = document.getElementById('expense-ntd');
+            const activeTrip = getActiveTrip();
+            const avgRate = activeTrip.computedAverageRate || 0;
+            const fVal = Number(foreignInput.value) || 0;
+
+            if (fVal <= 0) {
+                showToast('請先輸入外幣金額', 'warning');
+                return;
+            }
+            if (avgRate <= 0) {
+                showToast('目前還沒有包含台幣的消費紀錄，無平均匯率可套用。', 'warning');
+                return;
+            }
+
+            ntdInput.value = Math.round(fVal * avgRate);
+            calculateOnTheFly('ntd');
+            showToast('已套用平均匯率換算！', 'success');
+        }
+
+        // ----------------------------------------------------
+        // 互動 UI 輔助：類別、付款人、分帳模式切換
+        // ----------------------------------------------------
+        function selectCategory(cat) {
+            currentCategory = cat;
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                btn.classList.remove('border-[#FFB5B5]', 'bg-[#FFF0F0]', 'ring-2', 'ring-[#FFB5B5]/20');
+            });
+            document.getElementById(`cat-${cat}`).classList.add('border-[#FFB5B5]', 'bg-[#FFF0F0]', 'ring-2', 'ring-[#FFB5B5]/20');
+        }
+
+        // 核心邏輯：動態判斷外幣分帳或台幣分帳，並調整標籤顯示
+        // ----------------------------------------------------
+        // 儲存與記錄消費資料
+        // ----------------------------------------------------
+        // ----------------------------------------------------
+        // 刪除消費與一鍵復原 (Undo) 機制
+        // ----------------------------------------------------
+        function deleteExpense(expenseId) {
+            const activeTrip = getActiveTrip();
+            const targetIndex = activeTrip.expenses.findIndex(e => e.id === expenseId);
+            
+            if (targetIndex > -1) {
+                lastDeletedExpense = activeTrip.expenses[targetIndex];
+                lastDeletedExpenseTripId = activeTrip.id;
+
+                const targetSeq = "#" + String(lastDeletedExpense.seqNo).padStart(3, '0');
+
+                activeTrip.expenses.splice(targetIndex, 1);
+                saveToLocalStorage();
+                updateUI();
+
+                const undoBanner = document.getElementById('undo-banner');
+                document.getElementById('undo-seq-text').textContent = targetSeq;
+                undoBanner.classList.remove('hidden');
+
+                showToast(`收據編號 ${targetSeq} 的消費已刪除`, 'info');
+                
+                if (editingExpenseId === expenseId) {
+                    cancelEdit();
+                }
+            }
+        }
+
+        function dismissUndo() {
+            lastDeletedExpense = null;
+            lastDeletedExpenseTripId = null;
+            document.getElementById('undo-banner').classList.add('hidden');
+        }
+
+        function undoDelete() {
+            if (lastDeletedExpense && lastDeletedExpenseTripId) {
+                const targetTrip = appData.trips.find(t => t.id === lastDeletedExpenseTripId);
+                if (targetTrip) {
+                    targetTrip.expenses.push(lastDeletedExpense);
+                    targetTrip.expenses.sort((a, b) => b.seqNo - a.seqNo);
+                    
+                    saveToLocalStorage();
+                    
+                    lastDeletedExpense = null;
+                    lastDeletedExpenseTripId = null;
+                    
+                    document.getElementById('undo-banner').classList.add('hidden');
+                    
+                    updateUI();
+                    showToast('已成功復原刪除項目！', 'success');
+                }
+            }
+        }
+
+        // ----------------------------------------------------
+        // 編輯消費紀錄功能 (Edit Mode)
+        // ----------------------------------------------------
+        function cancelEdit() {
+            editingExpenseId = null;
+            resetFormFields();
+
+            document.getElementById('btn-submit-expense').classList.remove('hidden');
+            document.getElementById('edit-actions-box').classList.add('hidden');
+
+            updateUI();
+        }
+
+        // ----------------------------------------------------
+        // 📊 每人消費大對決 - 動態圖表生成
+        // ----------------------------------------------------
+        function closeChartModal() {
+            document.getElementById('chart-modal').classList.add('hidden');
+        }
+
+        // ----------------------------------------------------
+        // 渲染消費明細 HTML 列表
+        // ----------------------------------------------------
+        function renderExpensesList(trip) {
+            const container = document.getElementById('expenses-list');
+            document.getElementById('stat-expense-count').textContent = trip.expenses.length;
+
+            if (trip.expenses.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white p-8 rounded-3xl border border-[#EADBC8]/30 text-center text-slate-400 text-xs font-bold space-y-2">
+                        <i class="fa-solid fa-receipt text-3xl mb-2 text-[#EADBC8] block"></i>
+                        <p class="text-[#8E7674]">目前沒有記帳紀錄</p>
+                        <p class="text-[10px] text-slate-300">趕快記下旅行第一筆花費吧！🧁</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const companionName = getCompanionName();
+
+            container.innerHTML = trip.expenses.map(exp => {
+                const catIcon = getCategoryIcon(exp.category);
+                
+                const tr = trip, pc = mColor(tr, exp.payerId);
+                const splitText = Object.keys(exp.shares || {}).filter(id => exp.shares[id] > 0 && memberOf(tr, id)).map(id => `${esc(mName(tr, id))} ${Math.round(exp.shares[id]).toLocaleString()}`).join('・');
+                const payerLabel = `${esc(mName(tr, exp.payerId))}先付`;
+                const payerClass = '';
+
+                const formattedSeq = "#" + String(exp.seqNo || 0).padStart(3, '0');
+                const isEditingThis = editingExpenseId === exp.id;
+                const editCardBorder = isEditingThis ? 'border-2 border-[#FFB5B5] bg-[#FFF8F8]' : 'border-[#EADBC8]/40';
+
+                return `
+                    <div class="bg-white rounded-3xl p-4 border ${editCardBorder} shadow-sm flex items-start gap-3 relative hover:border-[#EADBC8]/80 transition duration-150">
+                        <!-- 類別圖示 -->
+                        <div class="p-3 rounded-2xl bg-[#FFFDF9] border border-[#EADBC8]/30 flex-shrink-0 mt-0.5">
+                            ${catIcon}
+                        </div>
+                        
+                        <!-- 詳細資訊 -->
+                        <div class="flex-grow space-y-1">
+                            <div class="flex justify-between items-start">
+                                <h4 class="font-black text-[#5C4F4E] text-xs flex items-center gap-1.5">
+                                    <span class="text-[9px] font-mono font-black bg-[#5C4F4E] text-white px-1.5 py-0.5 rounded">${formattedSeq}</span>
+                                    <span>${exp.desc}</span>
+                                </h4>
+                                <span class="font-black text-[#4A3E3D] text-xs text-right">NT$ ${Math.round(exp.ntdAmount).toLocaleString()}</span>
+                            </div>
+                            
+                            <div class="flex justify-between items-center text-xs text-slate-400">
+                                <span>外幣: ${exp.foreignAmount > 0 ? `${exp.foreignAmount.toLocaleString()}` : '--'} (匯率: ${(exp.ntdAmount / (exp.foreignAmount || 1)).toFixed(4)})</span>
+                                <span class="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-500">${exp.timestamp}</span>
+                            </div>
+
+                            <div class="h-[1px] bg-[#FAF5F0] my-1.5"></div>
+
+                            <!-- 分帳結論與付款人 -->
+                            <div class="flex flex-wrap gap-2 items-center justify-between pt-0.5">
+                                <div class="flex gap-1.5 items-center">
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border" style="background:${pc}33;border-color:${pc}">${payerLabel}</span>
+                                    <span class="text-[10px] text-slate-500 font-medium">${splitText}</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="startEditExpense('${exp.id}')" class="text-xs text-slate-400 hover:text-indigo-600 bg-slate-50 border border-slate-100 px-2 py-1 rounded-lg flex items-center gap-0.5 transition" title="修改本條花費">
+                                        <i class="fa-solid fa-pen"></i> 修改
+                                    </button>
+                                    <button onclick="deleteExpense('${exp.id}')" class="text-slate-300 hover:text-rose-500 p-1 text-xs transition" title="刪除本條">
+                                        <i class="fa-regular fa-trash-can"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ----------------------------------------------------
+        // 行程切換與管理邏輯
+        // ----------------------------------------------------
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+            const navMain = document.getElementById('nav-btn-main');
+            const navTrips = document.getElementById('nav-btn-trips');
+
+            if (tabId === 'main') {
+                navMain.className = "flex flex-col items-center gap-1 text-[#E28F8F] transition-colors";
+                navTrips.className = "flex flex-col items-center gap-1 text-[#8E7674] transition-colors";
+            } else {
+                navTrips.className = "flex flex-col items-center gap-1 text-[#E28F8F] transition-colors";
+                navMain.className = "flex flex-col items-center gap-1 text-[#8E7674] transition-colors";
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function switchTrip(tripId) {
+            appData.activeTripId = tripId;
+            saveToLocalStorage();
+            cancelEdit();
+            switchTab('main');
+            updateUI();
+            
+            document.getElementById('undo-banner').classList.add('hidden');
+            lastDeletedExpense = null;
+            lastDeletedExpenseTripId = null;
+
+            showToast('已切換旅程明細', 'success');
+        }
+
+        function deleteTrip(tripId, event) {
+            event.stopPropagation();
+            if (appData.trips.length <= 1) {
+                showToast('您必須保留至少一個旅行計畫喔！', 'warning');
+                return;
+            }
+            if (confirm('確定要永久刪除此旅程與裡面的所有帳目、收據照片嗎？（此動作無法復原）')) {
+                appData.trips = appData.trips.filter(t => t.id !== tripId);
+                if (appData.activeTripId === tripId) {
+                    appData.activeTripId = appData.trips[0].id;
+                }
+                saveToLocalStorage();
+                cancelEdit();
+                updateUI();
+                showToast('行程已徹底刪除', 'info');
+            }
+        }
+
+        // 渲染行程列表 (將總金額拆解為「我花費」與「旅伴花費」)
+        function renderTripList() {
+            const container = document.getElementById('trip-list-container');
+            container.innerHTML = appData.trips.map(t => {
+                const isActive = t.id === appData.activeTripId;
+                const activeClass = isActive 
+                    ? 'border-2 border-[#FFB5B5] bg-[#FFF0F0] ring-2 ring-[#FFB5B5]/10' 
+                    : 'border-[#EADBC8]/40 hover:border-[#EADBC8]/80 bg-white shadow-sm';
+                
+                const count = t.expenses.length;
+                
+                const bl = computeBalances(t);
+                const memberSummary = t.members.map(m => `<span>${esc(m.name)}: <strong style="color:${mColor(t, m.id)}">NT$ ${Math.round(bl.spent[m.id]).toLocaleString()}</strong></span>`).join('<span class="text-slate-300">|</span>');
+
+                return `
+                    <div onclick="switchTrip('${t.id}')" class="p-4 rounded-3xl border ${activeClass} transition duration-150 cursor-pointer flex justify-between items-center">
+                        <div class="space-y-1">
+                            <p class="font-black text-[#5C4F4E] text-xs flex items-center gap-1.5">
+                                ${isActive ? '<i class="fa-solid fa-circle-check text-[#E28F8F]"></i>' : '<i class="fa-regular fa-circle text-[#EADBC8]"></i>'}
+                                ${t.name}
+                            </p>
+                            <p class="text-[10px] text-slate-400 font-bold">共 ${count} 筆花費紀錄</p>
+                            <div class="flex flex-wrap gap-2 text-[11px] font-semibold text-slate-500 bg-white/60 px-2 py-1 rounded-lg border border-slate-100">
+                                ${memberSummary}
+                            </div>
+                        </div>
+                        <button onclick="deleteTrip('${t.id}', event)" class="text-slate-300 hover:text-[#E28F8F] p-2 transition">
+                            <i class="fa-regular fa-trash-can"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ----------------------------------------------------
+        // 本地收據照片檢視 Modal
+        // ----------------------------------------------------
+        // ----------------------------------------------------
+        // 畫質壓縮核心演算法
+        // ----------------------------------------------------
+        // ----------------------------------------------------
+        // 匯出 Excel 專屬 CSV 檔案 📊 (簡化為 交通門票)
+        // ----------------------------------------------------
+        // ----------------------------------------------------
+        // 整檔資料備份與導入
+        // ----------------------------------------------------
+        function exportBackupJSON() {
+            const dataStr = JSON.stringify(appData, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = `我的旅行記帳備份檔_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('JSON 備份檔案匯出成功！', 'success');
+        }
+
+        function importBackupJSON(input) {
+            if (!input.files || !input.files[0]) return;
+            const file = input.files[0];
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed.trips && Array.isArray(parsed.trips)) {
+                        appData = parsed;
+                        saveToLocalStorage();
+                        updateUI();
+                        showToast('成功導入歷史備份資料！', 'success');
+                    } else {
+                        showToast('檔案格式不對，必須是本軟體的備份 JSON 檔。', 'error');
+                    }
+                } catch(err) {
+                    showToast('解析備份檔案時出錯', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // ----------------------------------------------------
+        // 工具類別名稱轉換函數
+        // ----------------------------------------------------
+        function getCategoryName(cat) {
+            switch(cat) {
+                case 'transport': return '交通門票'; 
+                case 'hotel': return '住宿費用';
+                case 'food': return '食物餐飲';
+                case 'shopping': return '購物';
+                default: return '一般消費';
+            }
+        }
+
+        function getCategoryIcon(cat) {
+            switch(cat) {
+                case 'transport': return '<i class="fa-solid fa-plane text-sky-400 text-lg"></i>';
+                case 'hotel': return '<i class="fa-solid fa-hotel text-indigo-400 text-lg"></i>';
+                case 'food': return '<i class="fa-solid fa-utensils text-amber-400 text-lg"></i>';
+                case 'shopping': return '<i class="fa-solid fa-bag-shopping text-[#FF9AA2] text-lg"></i>';
+                default: return '<i class="fa-solid fa-receipt text-slate-400 text-lg"></i>';
+            }
+        }
+
+        // ----------------------------------------------------
+        // 自訂提示訊息
+        // ----------------------------------------------------
+        let toastTimeout = null;
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const text = document.getElementById('toast-text');
+
+            text.textContent = message;
+
+            if (type === 'success') {
+                icon.className = "fa-solid fa-circle-check text-[#E28F8F]";
+            } else if (type === 'warning') {
+                icon.className = "fa-solid fa-triangle-exclamation text-yellow-500";
+            } else if (type === 'error') {
+                icon.className = "fa-solid fa-circle-xmark text-rose-500";
+            } else {
+                icon.className = "fa-solid fa-circle-info text-sky-400";
+            }
+
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 3000);
+        }
+            // ====================================================
+        // 多錢包核心：錢包(members) / 每筆帳存「當下」各錢包應付金額(shares)
+        // ====================================================
+        let splitState = { parts: new Set(), vals: {}, sig: '' };
+        let draftEdit = [], draftNew = [{id:'m0',name:'我',heads:1},{id:'m1',name:'旅伴',heads:1}];
+        const MEMBER_COLORS = ['#F39189','#90B8F8','#8FD3B0','#F5C26B','#C3A6F0','#7FD1D6','#F29EC0','#B5C67A'];
+        const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const memberOf = (t, id) => t.members.find(m => m.id === id);
+        const mName = (t, id) => (memberOf(t, id) || {name:'?'}).name;
+        const mColor = (t, id) => MEMBER_COLORS[Math.max(0, t.members.findIndex(m => m.id === id)) % MEMBER_COLORS.length];
+
+        // 舊資料(我+旅伴二分法)自動轉成新格式
+        function migrateAll() {
+            appData.trips.forEach(t => {
+                if (!t.members || !t.members.length) {
+                    t.members = [{id:'m0',name:'我',heads:1},{id:'m1',name:t.companionName || appData.companionName || '旅伴',heads:1}];
+                }
+                t.expenses.forEach(e => {
+                    delete e.photo;
+                    if (e.shares) return;
+                    const tot = Number(e.ntdAmount) || 0, f = Number(e.foreignAmount) || 0;
+                    let c = 0;
+                    if (e.splitType === 'half') c = tot / 2;
+                    else if (e.splitType === 'companion') c = tot;
+                    else if (e.splitType === 'custom') c = Number(e.customCompanionAmount) || 0;
+                    e.payerId = e.payer === 'me' ? 'm0' : 'm1';
+                    e.shares = {m0: tot - c, m1: c};
+                    e.parts = c <= 0 ? ['m0'] : (tot - c <= 0 ? ['m1'] : ['m0','m1']);
+                    e.locked = (e.splitType === 'custom' && c > 0 && tot - c > 0) ? {m1: f > 0 ? c / (tot / f) : c} : {};
+                });
+            });
+        }
+
+        function computeShares(trip, total, parts, lockedNtd, payerId) {
+            const ids = [...new Set([...parts, ...Object.keys(lockedNtd)])].filter(id => memberOf(trip, id));
+            const shares = {}; trip.members.forEach(m => shares[m.id] = 0);
+            if (!ids.length) return {shares, error: '請至少選一位參與者'};
+            let L = 0;
+            Object.keys(lockedNtd).forEach(id => { shares[id] = lockedNtd[id]; L += lockedNtd[id]; });
+            const free = ids.filter(id => !(id in lockedNtd));
+            const R = total - L;
+            if (!free.length) {
+                if (Math.abs(R) > 1) return {shares, error: `已填金額與總額相差 NT$ ${Math.round(Math.abs(R))}`};
+                const big = ids.reduce((a, b) => shares[a] >= shares[b] ? a : b); shares[big] += R;
+                return {shares};
+            }
+            if (R < 0) return {shares, error: `已填金額超過總額 NT$ ${Math.round(-R)}`};
+            const hs = free.reduce((s, id) => s + memberOf(trip, id).heads, 0);
+            let given = 0;
+            free.forEach(id => { const v = Math.round(R * memberOf(trip, id).heads / hs); shares[id] = v; given += v; });
+            shares[free.includes(payerId) ? payerId : free[0]] += R - given;
+            return {shares};
+        }
+
+        function formTotals() {
+            const f = Number(document.getElementById('expense-foreign').value) || 0;
+            let n = Number(document.getElementById('expense-ntd').value) || 0;
+            if (n <= 0 && f > 0) n = Math.round(f * (getActiveTrip().computedAverageRate || 1));
+            return {f, n};
+        }
+        function lockedFromState() {
+            const {f, n} = formTotals(), rate = (f > 0 && n > 0) ? n / f : 1, out = {};
+            Object.keys(splitState.vals).forEach(id => {
+                const s = splitState.vals[id];
+                if (s !== '' && s != null && !isNaN(Number(s))) out[id] = Math.round(Number(s) * rate);
+            });
+            return out;
+        }
+
+        // ---- 表單：付款人與分帳列 ----
+        function renderPayerButtons() {
+            const t = getActiveTrip(), box = document.getElementById('payer-buttons');
+            if (!box) return;
+            box.innerHTML = t.members.map(m => `<button type="button" onclick="selectPayer('${m.id}')" class="px-3 py-1 text-[11px] font-black rounded-lg border transition ${m.id === currentPayer ? 'bg-[#FFB5B5] text-white border-[#FFB5B5] shadow-sm' : 'bg-white text-[#8E7674] border-[#EADBC8]/60'}">${esc(m.name)}付的</button>`).join('');
+        }
+        function selectPayer(id) { currentPayer = id; renderPayerButtons(); refreshSplitPreview(); }
+
+        function renderSplitRows() {
+            const t = getActiveTrip(), box = document.getElementById('split-rows');
+            if (!box) return;
+            box.innerHTML = t.members.map(m => `<div class="flex items-center gap-2"><button type="button" id="chip-${m.id}" onclick="togglePart('${m.id}')" class="flex-shrink-0 w-24 text-left px-2.5 py-1.5 rounded-xl border text-[11px] font-black truncate"></button><input type="number" step="any" id="sv-${m.id}" value="${splitState.vals[m.id] ?? ''}" oninput="onSplitInput('${m.id}', this.value)" class="min-w-0 flex-grow h-8 px-2 text-right text-xs font-black bg-white border border-[#EADBC8]/50 rounded-lg focus:outline-none text-[#E28F8F]"><span id="sp-${m.id}" class="w-24 text-right text-[10px] font-bold text-[#8E7674]"></span></div>`).join('');
+            refreshSplitPreview();
+        }
+        function refreshSplitPreview() {
+            const t = getActiveTrip();
+            if (!document.getElementById('split-rows') || !document.getElementById('chip-' + t.members[0].id)) return;
+            const {f, n} = formTotals(), locked = lockedFromState();
+            const r = computeShares(t, n, [...splitState.parts], locked, currentPayer);
+            t.members.forEach(m => {
+                const on = splitState.parts.has(m.id) || (m.id in locked);
+                const chip = document.getElementById('chip-' + m.id);
+                chip.textContent = m.name + (m.heads !== 1 ? ` ×${m.heads}` : '');
+                chip.className = `flex-shrink-0 w-24 text-left px-2.5 py-1.5 rounded-xl border text-[11px] font-black truncate ${on ? 'bg-[#FFB5B5] text-white border-[#FFB5B5]' : 'bg-white text-[#8E7674] border-[#EADBC8]/60'}`;
+                document.getElementById('sp-' + m.id).textContent = (n > 0 && on) ? `→ NT$ ${Math.round(r.shares[m.id] || 0).toLocaleString()}` : '--';
+                document.getElementById('sv-' + m.id).placeholder = on ? `自動(${f > 0 ? '外幣' : '台幣'})` : '不參與';
+            });
+            const hint = document.getElementById('split-hint');
+            hint.textContent = r.error ? '⚠️ ' + r.error : (n > 0 ? `合計 NT$ ${Math.round(n).toLocaleString()} ✓` : '');
+            hint.className = 'text-[10px] font-black text-right ' + (r.error ? 'text-[#D45B5B]' : 'text-[#8E7674]');
+        }
+        function togglePart(id) {
+            const on = splitState.parts.has(id) || (splitState.vals[id] !== undefined && splitState.vals[id] !== '');
+            if (on) { splitState.parts.delete(id); delete splitState.vals[id]; } else splitState.parts.add(id);
+            renderSplitRows();
+        }
+        function onSplitInput(id, v) {
+            splitState.vals[id] = v;
+            if (v !== '') splitState.parts.add(id);
+            refreshSplitPreview();
+        }
+        function resetSplit() {
+            splitState.parts = new Set(getActiveTrip().members.map(m => m.id));
+            splitState.vals = {};
+            renderSplitRows();
+        }
+        function updateCustomSplitUI() { refreshSplitPreview(); }
+        function toggleSplitDetails() {}
+        function ensureForm() {
+            const t = getActiveTrip();
+            const sig = t.id + '|' + t.members.map(m => m.id + m.name + m.heads).join(',');
+            if (splitState.sig !== sig) {
+                splitState.sig = sig;
+                if (!editingExpenseId) { splitState.parts = new Set(t.members.map(m => m.id)); splitState.vals = {}; }
+            }
+            if (!memberOf(t, currentPayer)) currentPayer = t.members[0].id;
+            renderPayerButtons(); renderSplitRows();
+        }
+        const _calcOnTheFly = calculateOnTheFly;
+        calculateOnTheFly = function(...a) { _calcOnTheFly.apply(this, a); };
+
+        // ---- 儲存 / 修改 ----
+        function collectExpense() {
+            const t = getActiveTrip();
+            const ntdInput = document.getElementById('expense-ntd');
+            const f = Number(document.getElementById('expense-foreign').value) || 0;
+            let ntd = Number(ntdInput.value) || 0, manual = ntdInput.value !== '';
+            if (f <= 0 && ntd <= 0) { showToast('請填寫金額（外幣或台幣至少填寫一項）', 'warning'); return null; }
+            if (ntd <= 0) { ntd = Math.round(f * (t.computedAverageRate || 1)); manual = false; }
+            const locked = lockedFromState();
+            const r = computeShares(t, ntd, [...splitState.parts], locked, currentPayer);
+            if (r.error) { showToast(r.error, 'warning'); return null; }
+            const rawLocked = {};
+            Object.keys(locked).forEach(id => rawLocked[id] = Number(splitState.vals[id]));
+            return {
+                category: currentCategory,
+                desc: document.getElementById('expense-desc').value.trim() || `${getCategoryName(currentCategory)}花費`,
+                foreignAmount: f, ntdAmount: ntd, hasManualNtd: manual,
+                payerId: currentPayer, shares: r.shares,
+                parts: [...new Set([...splitState.parts, ...Object.keys(locked)])], locked: rawLocked,
+                timestamp: document.getElementById('expense-date').value || new Date().toISOString().split('T')[0]
+            };
+        }
+        function saveExpense() {
+            const data = collectExpense();
+            if (!data) return;
+            const t = getActiveTrip();
+            if (t.lastSeqNo === undefined || t.lastSeqNo === null) t.lastSeqNo = t.expenses.reduce((m, e) => Math.max(m, e.seqNo || 0), 0);
+            t.lastSeqNo++;
+            t.expenses.unshift({id: 'exp_' + Date.now(), seqNo: t.lastSeqNo, ...data});
+            saveToLocalStorage();
+            resetFormFields();
+            updateUI();
+            showToast(`已成功記錄！請在收據寫上 #${String(t.lastSeqNo).padStart(3, '0')} ✍️`, 'success');
+        }
+        function saveEditedExpense() {
+            if (!editingExpenseId) return;
+            const t = getActiveTrip(), i = t.expenses.findIndex(e => e.id === editingExpenseId);
+            if (i === -1) return;
+            const data = collectExpense();
+            if (!data) return;
+            t.expenses[i] = {...t.expenses[i], ...data};
+            saveToLocalStorage();
+            showToast(`已成功修改收據 #${String(t.expenses[i].seqNo || 0).padStart(3, '0')}！`, 'success');
+            cancelEdit();
+        }
+        function resetFormFields() {
+            document.getElementById('expense-desc').value = '';
+            document.getElementById('expense-foreign').value = '';
+            document.getElementById('expense-ntd').value = '';
+            selectCategory('food');
+            currentPayer = getActiveTrip().members[0].id;
+            renderPayerButtons();
+            resetSplit();
+            resetFormDate();
+            calculateOnTheFly();
+        }
+        function startEditExpense(expenseId) {
+            const t = getActiveTrip(), exp = t.expenses.find(e => e.id === expenseId);
+            if (!exp) return;
+            editingExpenseId = expenseId;
+            document.getElementById('expense-desc').value = exp.desc;
+            document.getElementById('expense-foreign').value = exp.foreignAmount > 0 ? exp.foreignAmount : '';
+            document.getElementById('expense-ntd').value = exp.hasManualNtd ? exp.ntdAmount : '';
+            document.getElementById('expense-date').value = exp.timestamp;
+            selectCategory(exp.category);
+            currentPayer = exp.payerId;
+            splitState.parts = new Set(exp.parts || []);
+            splitState.vals = {};
+            Object.keys(exp.locked || {}).forEach(id => splitState.vals[id] = String(exp.locked[id]));
+            document.getElementById('btn-submit-expense').classList.add('hidden');
+            document.getElementById('edit-actions-box').classList.remove('hidden');
+            document.getElementById('expense-form-card').scrollIntoView({behavior: 'smooth'});
+            updateUI();
+            showToast(`正在編輯收據 #${String(exp.seqNo || 0).padStart(3, '0')}`, 'info');
+        }
+
+        // ---- 統計與結算 ----
+        function computeBalances(t) {
+            const spent = {}, paid = {}; let total = 0;
+            t.members.forEach(m => { spent[m.id] = 0; paid[m.id] = 0; });
+            t.expenses.forEach(e => {
+                const n = Number(e.ntdAmount) || 0; total += n;
+                if (e.payerId in paid) paid[e.payerId] += n;
+                Object.keys(e.shares || {}).forEach(id => { if (id in spent) spent[id] += e.shares[id]; });
+            });
+            return {spent, paid, total};
+        }
+        function settleTransfers(t, b) {
+            const bal = t.members.map(m => ({id: m.id, v: b.paid[m.id] - b.spent[m.id]}));
+            const cr = bal.filter(x => x.v >= 1).sort((a, c) => c.v - a.v);
+            const db = bal.filter(x => x.v <= -1).map(x => ({id: x.id, v: -x.v})).sort((a, c) => c.v - a.v);
+            const out = []; let i = 0, j = 0;
+            while (i < db.length && j < cr.length) {
+                const x = Math.min(db[i].v, cr[j].v);
+                if (x >= 1) out.push({from: db[i].id, to: cr[j].id, amt: x});
+                db[i].v -= x; cr[j].v -= x;
+                if (db[i].v < 1) i++; if (cr[j].v < 1) j++;
+            }
+            return out;
+        }
+        function updateFinancialStats(trip) {
+            let sumF = 0, sumN = 0;
+            trip.expenses.forEach(e => { if (e.foreignAmount > 0 && e.hasManualNtd) { sumF += Number(e.foreignAmount); sumN += Number(e.ntdAmount); } });
+            const avg = sumF > 0 ? sumN / sumF : 1.0;
+            trip.computedAverageRate = avg;
+            const b = computeBalances(trip);
+            document.getElementById('stat-total-spent').textContent = `NT$ ${Math.round(b.total).toLocaleString()}`;
+            document.getElementById('stat-avg-rate').textContent = sumF > 0 ? avg.toFixed(4) : '未定';
+            document.getElementById('stat-members').innerHTML = trip.members.map(m => {
+                const per = m.heads !== 1 ? `人均 NT$ ${Math.round(b.spent[m.id] / m.heads).toLocaleString()} · ` : '';
+                return `<div class="bg-white/40 rounded-xl p-2 border border-white/60"><span class="text-[#8E7674] block truncate"><span style="color:${mColor(trip, m.id)}">●</span> ${esc(m.name)}${m.heads !== 1 ? `（${m.heads}人）` : ''}</span><p class="text-base font-black text-[#5C4F4E]">NT$ ${Math.round(b.spent[m.id]).toLocaleString()}</p><p class="text-[10px] text-[#8E7674]">${per}代墊 ${Math.round(b.paid[m.id]).toLocaleString()}</p></div>`;
+            }).join('');
+            const tr = settleTransfers(trip, b);
+            const line = (cls, a, c) => `<div class="flex justify-between items-center text-xs font-black px-2.5 py-1.5 rounded-xl ${cls}"><span>${a}</span><span>${c}</span></div>`;
+            let rows;
+            if (!trip.expenses.length) rows = line('bg-[#FFFDFB] text-slate-400 border border-[#EADBC8]/30', '暫無帳目', '');
+            else if (!tr.length) rows = line('bg-[#FFFDFB] border-2 border-dashed border-[#FFB5B5]', '互相平帳，太完美了！', '');
+            else rows = tr.map(x => line('bg-[#FFF5B2] border border-[#F3DF91]', `${esc(mName(trip, x.from))} 給 ${esc(mName(trip, x.to))}`, `NT$ ${Math.round(x.amt).toLocaleString()}`)).join('');
+            document.getElementById('settle-box').innerHTML = `<p class="text-xs font-black text-[#5C4F4E] flex items-center gap-1.5 mb-1"><i class="fa-solid fa-calculator text-[#E28F8F]"></i> 最終結算結果</p>${rows}`;
+        }
+
+        // ---- 圖表（以每人平均＝錢包金額 ÷ 人數 比較）----
+        function openChartModal() {
+            const t = getActiveTrip();
+            const cats = {transport: '交通門票', hotel: '住宿費用', food: '食物餐飲', shopping: '購物'};
+            const emoji = {transport: '✈️', hotel: '🏨', food: '🍕', shopping: '🛍️'};
+            const stats = {};
+            Object.keys(cats).forEach(k => { stats[k] = {}; t.members.forEach(m => stats[k][m.id] = 0); });
+            t.expenses.forEach(e => {
+                if (!stats[e.category]) return;
+                Object.keys(e.shares || {}).forEach(id => { const m = memberOf(t, id); if (m) stats[e.category][id] += e.shares[id] / m.heads; });
+            });
+            let maxVal = 100;
+            Object.values(stats).forEach(s => Object.values(s).forEach(v => { if (v > maxVal) maxVal = v; }));
+            document.getElementById('chart-legend').innerHTML = t.members.map(m => `<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded" style="background:${mColor(t, m.id)}"></span>${esc(m.name)}${m.heads !== 1 ? ` ÷${m.heads}` : ''}</span>`).join('');
+            document.getElementById('chart-container').innerHTML = Object.keys(cats).map(key => {
+                const s = stats[key], vals = t.members.map(m => s[m.id]);
+                const hi = Math.max(...vals), lo = Math.min(...vals);
+                let insight;
+                if (hi === 0) insight = '<span class="text-slate-400">目前尚無此分類消費 🍵</span>';
+                else if (hi - lo < 1) insight = '<span class="text-emerald-600 font-bold">大家人均花的一樣多！🤝</span>';
+                else insight = `<span class="text-[#E28F8F] font-bold">${esc(t.members.filter(m => s[m.id] === hi).map(m => m.name).join('、'))}人均最多 NT$ ${Math.round(hi).toLocaleString()} ${emoji[key]}</span>`;
+                const bars = t.members.map(m => `<div><div class="flex justify-between text-[10px] text-slate-500 mb-0.5"><span>${esc(m.name)}${m.heads !== 1 ? `（每人，共${m.heads}人）` : ''}</span><span class="font-mono font-bold text-slate-700">NT$ ${Math.round(s[m.id]).toLocaleString()}</span></div><div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-500" style="width:${(s[m.id] / maxVal) * 100}%;background:${mColor(t, m.id)}"></div></div></div>`).join('');
+                const total = t.members.reduce((a, m) => a + s[m.id] * m.heads, 0);
+                return `<div class="border-b border-[#EADBC8]/30 pb-3.5 space-y-2 bg-white p-3.5 rounded-2xl border border-white"><div class="flex justify-between items-center text-xs font-bold"><span class="font-black text-[#5C4F4E] flex items-center gap-1.5">${getCategoryIcon(key)} ${cats[key]}</span><span class="text-[10px] text-slate-400 font-normal">總和 NT$ ${Math.round(total).toLocaleString()}</span></div><div class="space-y-2">${bars}</div><div class="bg-[#FFFDFB] p-2 rounded-xl text-[11px] flex justify-between items-center border border-[#EADBC8]/30"><span class="text-slate-400">點評：</span><span class="font-semibold">${insight}</span></div></div>`;
+            }).join('');
+            document.getElementById('chart-modal').classList.remove('hidden');
+        }
+
+        // ---- 行程管理：錢包與人數編輯 ----
+        function draftOf(kind) { return kind === 'new' ? draftNew : draftEdit; }
+        function memberUsed(t, id) { return t.expenses.some(e => e.payerId === id || (e.shares && e.shares[id]) || (e.parts || []).includes(id)); }
+        function renderMemberRows(kind) {
+            const t = getActiveTrip(), arr = draftOf(kind), box = document.getElementById(kind === 'new' ? 'new-members-editor' : 'members-editor');
+            if (!box) return;
+            box.innerHTML = arr.map((m, i) => {
+                const canDel = i > 0 && (kind === 'new' || !memberUsed(t, m.id));
+                return `<div class="flex items-center gap-2"><input type="text" value="${esc(m.name)}" placeholder="錢包名稱" oninput="setDraft('${kind}',${i},'name',this.value)" class="min-w-0 flex-grow px-3 py-2 bg-white border border-[#EADBC8]/50 rounded-xl text-xs font-bold focus:outline-none"><input type="number" min="0.5" step="0.5" value="${m.heads}" oninput="setDraft('${kind}',${i},'heads',this.value)" class="w-14 px-1 py-2 text-center bg-white border border-[#EADBC8]/50 rounded-xl text-xs font-black focus:outline-none"><span class="text-[10px] font-bold text-[#8E7674]">人</span>${canDel ? `<button onclick="delDraft('${kind}',${i})" class="text-slate-300 hover:text-[#E28F8F] w-5"><i class="fa-solid fa-xmark"></i></button>` : '<span class="w-5"></span>'}</div>`;
+            }).join('');
+        }
+        function renderMemberEditors() { draftEdit = getActiveTrip().members.map(m => ({...m})); renderMemberRows('edit'); renderMemberRows('new'); }
+        function setDraft(kind, i, k, v) { draftOf(kind)[i][k] = k === 'heads' ? v : v; }
+        function addMemberRow(kind) { const a = draftOf(kind); a.push({id: 'm' + Date.now() + a.length, name: '', heads: 1}); renderMemberRows(kind); }
+        function delDraft(kind, i) { draftOf(kind).splice(i, 1); renderMemberRows(kind); }
+        function cleanDraft(arr) {
+            const out = arr.map(m => ({id: m.id, name: String(m.name).trim(), heads: Number(m.heads)}));
+            if (out.some(m => !m.name)) { showToast('每個錢包都要有名稱', 'warning'); return null; }
+            if (out.some(m => !(m.heads > 0))) { showToast('人數必須大於 0', 'warning'); return null; }
+            if (new Set(out.map(m => m.name)).size !== out.length) { showToast('錢包名稱不能重複', 'warning'); return null; }
+            return out;
+        }
+        function saveMembers() {
+            const out = cleanDraft(draftEdit);
+            if (!out) return;
+            getActiveTrip().members = out;
+            saveToLocalStorage(); updateUI();
+            showToast('錢包設定已更新（舊帳金額不變，新人數只影響之後的帳）', 'success');
+        }
+        function createNewTrip() {
+            const nameInput = document.getElementById('new-trip-name'), name = nameInput.value.trim();
+            if (!name) { showToast('請輸入有創意的旅程名稱！', 'warning'); return; }
+            const members = cleanDraft(draftNew);
+            if (!members) return;
+            const id = 'trip_' + Date.now();
+            appData.trips.push({id, name, members, lastSeqNo: 0, expenses: []});
+            appData.activeTripId = id;
+            saveToLocalStorage();
+            nameInput.value = '';
+            draftNew = [{id:'m0',name:'我',heads:1},{id:'m1',name:'旅伴',heads:1}];
+            switchTab('main'); cancelEdit(); updateUI();
+            showToast('新旅程已開啟！開心出發囉！✈️', 'success');
+        }
+
+        // ---- CSV ----
+        function exportToCSV() {
+            const t = getActiveTrip();
+            if (!t.expenses.length) { showToast('目前沒有消費，無法匯出喔！', 'warning'); return; }
+            let csv = "\uFEFF收據編號,消費日期,品項說明,消費類別,外幣金額,台幣總額,付款人," + t.members.map(m => `${m.name}應付(NTD)`).join(',') + "\n";
+            [...t.expenses].reverse().forEach(e => {
+                csv += [`#${String(e.seqNo || 0).padStart(3, '0')}`, e.timestamp, e.desc.replace(/,/g, ' '), getCategoryName(e.category), e.foreignAmount, e.ntdAmount, mName(t, e.payerId).replace(/,/g, ' '), ...t.members.map(m => Math.round((e.shares || {})[m.id] || 0))].join(',') + "\n";
+            });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8;'}));
+            link.download = `${t.name}_Excel記帳單.csv`;
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
+            showToast('Excel 報表匯出成功！', 'success');
+        }
+    </script>
+</body>
+</html>
